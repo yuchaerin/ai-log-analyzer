@@ -17,6 +17,16 @@ public interface EmbeddingService {
     List<Double> embed(String text);
 
     /**
+     * 여러 텍스트를 한 번에 임베딩합니다.
+     * 기본 구현은 단건 embed를 반복 호출합니다.
+     */
+    default List<List<Double>> embedBatch(List<String> texts) {
+        return texts.stream()
+                .map(this::embed)
+                .toList();
+    }
+
+    /**
      * 임베딩 벡터를 pgvector에 저장 가능한 문자열 형태로 변환합니다.
      * 형식: "[0.1,0.2,...,0.n]"
      */

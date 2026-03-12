@@ -275,9 +275,15 @@ src/main/
 │   │   ├── AnalyzeResponse.java             # @Schema 문서화
 │   │   ├── AnalysisResultResponse.java      # @Schema 문서화 (title, rawText 포함)
 │   │   ├── JobHistoryResponse.java          # @Schema 문서화
-│   │   └── ErrorResponse.java              # 에러 응답 DTO
+│   │   └── ErrorResponse.java               # 에러 응답 DTO
 │   └── rag/
-│       ├── LogRagAnalyzer.java              # RAG 파이프라인
+│       ├── LogRagAnalyzer.java              # RAG 파이프라인 (Orchestrator)
+│       ├── LogIngestionDomainService.java   # 로그 색인 도메인 서비스
+│       ├── RagRetrievalDomainService.java   # RAG 검색 도메인 서비스
+│       ├── LlmAnalysisDomainService.java    # LLM 분석 도메인 서비스
+│       ├── LogStorageService.java           # DB 처리 캡슐화 서비스
+│       ├── dto/
+│       │   └── RagContext.java              # RAG 검색 컨텍스트 데이터
 │       ├── chunk/
 │       │   ├── ChunkInfo.java
 │       │   └── LogChunker.java              # 30줄/5줄 overlap 청킹
@@ -285,7 +291,7 @@ src/main/
 │       │   ├── EmbeddingService.java        # 인터페이스
 │       │   └── OpenAiEmbeddingService.java  # OpenAI 구현체
 │       └── llm/
-│           ├── LlmService.java             # 인터페이스
+│           ├── LlmService.java              # 인터페이스
 │           └── OpenAiLlmService.java        # OpenAI 구현체
 └── resources/
     ├── application.yml                      # 설정 파일
@@ -295,6 +301,12 @@ src/main/
         ├── css/style.css                    # 다크/라이트 테마 스타일
         └── js/app.js                        # API 연동 및 UI 로직
 ```
+
+### 아키텍처 주요 변경점 (RAG 파이프라인 리팩토링)
+성능과 유지보수성을 위해 `LogRagAnalyzer`의 역할이 Orchestrator 기반의 3단계 도메인 서비스로 분리되었습니다.
+1. **Ingestion (`LogIngestionDomainService`)**: 원본 텍스트 파싱 $\rightarrow$ 청크 분할 $\rightarrow$ 텍스트 임베딩 $\rightarrow$ Vector DB 색인 (멱등성 보장)
+2. **Retrieval (`RagRetrievalDomainService`)**: 에러 핵심 문장 추출 $\rightarrow$ Vector Search 쿼리 생성 $\rightarrow$ 유사도 높은 로그 컨텍스트(`RagContext`) 수집
+3. **Analysis (`LlmAnalysisDomainService`)**: 최적화된 내부 프롬프트 조립 $\rightarrow$ LLM(GPT) 분석 요청 $\rightarrow$ JSON 응답 스키마 강력 검증 및 정규화
 
 ---
 

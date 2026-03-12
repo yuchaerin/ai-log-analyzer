@@ -13,7 +13,15 @@ import java.util.UUID;
 @Repository
 public interface LogChunkRepository extends JpaRepository<LogChunk, Long> {
 
+        /**
+         * 특정 작업(jobId)과 연관된 로그 청크를 시작 줄 번호 오름차순으로 조회합니다.
+         */
         List<LogChunk> findByJobIdOrderByStartLineAsc(UUID jobId);
+
+        /**
+         * 특정 작업(jobId)과 연관된 모든 로그 청크를 삭제합니다.
+         */
+        void deleteByJobId(UUID jobId);
 
         /**
          * embedding을 vector 타입으로 캐스팅하여 INSERT합니다.
@@ -39,7 +47,7 @@ public interface LogChunkRepository extends JpaRepository<LogChunk, Long> {
                         SELECT lc.* FROM log_chunk lc
                         WHERE lc.job_id = :jobId
                         AND lc.embedding IS NOT NULL
-                        ORDER BY lc.embedding <=> CAST(:queryEmbedding AS vector(1536))
+                        ORDER BY lc.embedding <=> CAST(:queryEmbedding AS vector)
                         LIMIT :topK
                         """, nativeQuery = true)
         List<LogChunk> findSimilarChunks(

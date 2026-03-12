@@ -63,7 +63,7 @@ public class AnalysisService {
     public void executeAnalysis(UUID jobId) {
         log.info("분석 시작: jobId={}", jobId);
         AnalysisJob job = jobRepository.findById(jobId)
-                .orElseThrow(() -> new RuntimeException("Job not found: " + jobId));
+                .orElseThrow(() -> new RuntimeException("작업을 찾을 수 없습니다: " + jobId));
 
         try {
             // 상태 변경: PROCESSING
@@ -89,25 +89,27 @@ public class AnalysisService {
         }
     }
 
+    /**
+     * 분석 결과를 저장하거나 기존 결과를 업데이트합니다.
+     * JSON 파싱 실패 시 원본 문자열을 그대로 저장하며 요약은 "파싱 실패"로 기록합니다.
+     *
+     * @param job 분석 작업
+     * @param resultJson 분석 결과 JSON 문자열
+     */
     private void saveResult(AnalysisJob job, String resultJson) {
+        AnalysisResult result = resultRepository.findByJobId(job.getId())
+                .orElseGet(() -> AnalysisResult.builder().job(job).build());
+
         try {
             JsonNode root = objectMapper.readTree(resultJson);
             String summary = root.has("summary") ? root.get("summary").asText() : "";
-
-            AnalysisResult result = AnalysisResult.builder()
-                    .job(job)
-                    .summary(summary)
-                    .resultJson(resultJson)
-                    .build();
-
+            result.setSummary(summary);
+            result.setResultJson(resultJson);
             resultRepository.save(result);
         } catch (JsonProcessingException e) {
             log.warn("결과 JSON 파싱 실패, 원본 저장: {}", e.getMessage());
-            AnalysisResult result = AnalysisResult.builder()
-                    .job(job)
-                    .summary("파싱 실패")
-                    .resultJson(resultJson)
-                    .build();
+            result.setSummary("파싱 실패");
+            result.setResultJson(resultJson);
             resultRepository.save(result);
         }
     }
@@ -118,7 +120,7 @@ public class AnalysisService {
     @Transactional(readOnly = true)
     public AnalysisResultResponse getResult(UUID jobId) {
         AnalysisJob job = jobRepository.findById(jobId)
-                .orElseThrow(() -> new RuntimeException("Job not found: " + jobId));
+                .orElseThrow(() -> new RuntimeException("작업을 찾을 수 없습니다: " + jobId));
 
         AnalysisResultResponse response = new AnalysisResultResponse();
         response.setJobId(job.getId().toString());
@@ -127,10 +129,10 @@ public class AnalysisService {
         response.setStatus(job.getStatus().name());
 
         if (job.getStatus() == JobStatus.COMPLETED) {
-            resultRepository.findByJobId(jobId).ifPresent(result -> {
-                response.setSummary(result.getSummary());
+            resultRepository.findByJobId(jobId).ifPresent(resultValue -> {
+                response.setSummary(resultValue.getSummary());
                 try {
-                    JsonNode root = objectMapper.readTree(result.getResultJson());
+                    JsonNode root = objectMapper.readTree(resultValue.getResultJson());
                     if (root.has("top_causes")) {
                         List<AnalysisResultResponse.TopCause> topCauses = new ArrayList<>();
                         for (JsonNode causeNode : root.get("top_causes")) {

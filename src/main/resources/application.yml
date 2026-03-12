@@ -22,6 +22,11 @@ openai:
   embedding:
     model: text-embedding-ada-002
     url: https://api.openai.com/v1/embeddings
+    dimension: 1536
+  timeout:
+    connect-ms: 5000
+    read-seconds: 30
+    response-seconds: 60
   chat:
     model: gpt-4o
     url: https://api.openai.com/v1/chat/completions
